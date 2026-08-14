@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Orca-8n PRO | Smart Glass NFC</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vcard-js/2.0.2/vcard-js.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap');
+        
+        :root {
+            --bg-color: #050505; --accent-color: #00f2fe; 
+            --glass-bg: rgba(255, 255, 255, 0.05); --glass-border: rgba(255, 255, 255, 0.1);
+            --blur: blur(20px); --card-radius: 32px; --btn-radius: 16px;
+            --text-main: #ffffff; --text-muted: #aaaaaa; --danger: #ff4b4b; --success: #00e676;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Cairo', sans-serif; background-color: var(--bg-color); color: var(--text-main); min-height: 100vh; overflow-x: hidden; transition: background 0.5s; }
+
+        #particle-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -2; pointer-events: none; }
+        .glow { position: fixed; width: 60vw; height: 60vw; border-radius: 50%; background: radial-gradient(circle, var(--accent-color) 0%, rgba(0,0,0,0) 70%); top: -20vw; right: -20vw; z-index: -1; animation: pulse 8s infinite alternate; opacity: 0.2; transition: 0.5s; }
+        @keyframes pulse { 0% { transform: scale(1); } 100% { transform: scale(1.2); } }
+
+        .glass-panel { background: var(--glass-bg); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-border); border-radius: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); padding: 25px; margin-bottom: 25px; }
+        
+        .btn-premium { background: var(--accent-color); color: #000; border: none; padding: 16px; border-radius: var(--btn-radius); font-size: 1.1rem; font-weight: 800; cursor: pointer; box-shadow: 0 10px 20px rgba(0,0,0,0.3); transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); width: 100%; display: flex; justify-content: center; align-items: center; gap: 10px; }
+        .btn-premium:hover:not(:disabled) { transform: translateY(-3px) scale(1.02); box-shadow: 0 15px 25px var(--accent-color); filter: brightness(1.1); }
+        .btn-premium:active:not(:disabled) { transform: scale(0.95); }
+        .btn-premium:disabled { opacity: 0.5; cursor: not-allowed; }
+        
+        .btn-outline { background: transparent; border: 1px solid var(--accent-color); color: var(--accent-color); padding: 12px; border-radius: var(--btn-radius); font-weight: 700; cursor: pointer; text-align: center; display: block; width: 100%; transition: 0.3s; }
+        
+        .input-group { position: relative; margin-bottom: 20px; width: 100%; }
+        .input-glass { width: 100%; padding: 16px 20px; background: rgba(0,0,0,0.4); border: 1px solid var(--glass-border); border-radius: 12px; color: #fff; font-size: 1rem; outline: none; transition: 0.3s; font-family: 'Cairo', sans-serif; }
+        .input-glass:focus { border-color: var(--accent-color); background: rgba(0,0,0,0.7); box-shadow: 0 0 15px var(--accent-color); }
+        .input-label { position: absolute; right: 20px; top: 16px; color: var(--text-muted); pointer-events: none; transition: 0.3s; font-weight: 600; font-size: 0.9rem; }
+        .input-glass:focus ~ .input-label, .input-glass:valid ~ .input-label, .input-glass:not(:placeholder-shown) ~ .input-label { top: -12px; right: 15px; font-size: 0.8rem; background: var(--bg-color); padding: 0 10px; color: var(--accent-color); border-radius: 6px; }
+
+        .app-container { display: flex; justify-content: center; align-items: flex-start; min-height: 100vh; padding: 20px 15px 100px; }
+        .view { display: none; width: 100%; max-width: 500px; animation: fadeIn 0.4s ease-out; flex-direction: column; align-items: center; }
+        .view.active { display: flex; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card-container { width: 100%; max-width: 450px; background: var(--glass-bg); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); border: 1px solid var(--glass-border); border-radius: var(--card-radius); padding: 40px 30px; box-shadow: 0 30px 60px rgba(0,0,0,0.8), inset 0 2px 20px rgba(255,255,255,0.05); text-align: center; transition: all 0.6s ease; }
+        .avatar-img { width: 140px; height: 140px; object-fit: cover; margin-bottom: 20px; border: 3px solid var(--accent-color); transition: 0.3s; box-shadow: 0 15px 30px rgba(0,0,0,0.5); }
+        .card-name { font-size: 2.2rem; font-weight: 800; margin-bottom: 5px; }
+        
+        .social-btn { display: flex; align-items: center; gap: 15px; width: 100%; padding: 18px 20px; margin-bottom: 12px; text-decoration: none; color: #fff; font-weight: 700; font-size: 1.1rem; border-radius: var(--btn-radius); background: rgba(255,255,255,0.05); border: 1px solid var(--glass-border); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .social-btn:hover { transform: scale(1.03) translateY(-2px); box-shadow: 0 10px 20px rgba(0,0,0,0.3); border-color: var(--accent-color); background: rgba(255,255,255,0.1); }
+        .social-btn:active { transform: scale(0.98); }
+        
+        .port-carousel { display: flex; overflow-x: auto; gap: 15px; scroll-snap-type: x mandatory; padding-bottom: 15px; margin-top: 20px; scrollbar-width: none; }
+        .port-carousel::-webkit-scrollbar { display: none; }
+        .port-item { flex: 0 0 80%; height: 200px; scroll-snap-align: center; border-radius: var(--btn-radius); object-fit: cover; border: 1px solid var(--glass-border); cursor: pointer; transition: 0.3s; box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+
+        .bottom-nav { position: fixed; bottom: 0; left: 0; width: 100%; background: rgba(10,10,15,0.9); backdrop-filter: blur(20px); border-top: 1px solid var(--glass-border); display: flex; justify-content: space-around; padding: 15px 10px 25px; z-index: 1000; transform: translateY(150%); transition: 0.4s; }
+        .bottom-nav.show { transform: translateY(0); }
+        .nav-item { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--text-muted); cursor: pointer; flex: 1; transition: 0.3s; }
+        .nav-item:hover { color: #fff; }
+        .nav-item.active { color: var(--accent-color); transform: translateY(-5px); }
+        .nav-icon { width: 22px; height: 22px; fill: currentColor; }
+
+        .color-options { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+        .color-dot { width: 35px; height: 35px; border-radius: 50%; cursor: pointer; border: 2px solid transparent; transition: 0.3s; }
+        .color-dot.active { border-color: #fff; transform: scale(1.2); box-shadow: 0 0 15px currentColor; }
+
+        .loader-overlay { display: none; position: fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.9); z-index:9999; justify-content:center; align-items:center; flex-direction:column; }
+        .spinner { width: 50px; height: 50px; border: 4px solid var(--glass-border); border-top-color: var(--accent-color); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        
+        #toast { position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-150%); background: rgba(20,20,30,0.95); border-bottom: 3px solid var(--accent-color); color: #fff; padding: 15px 30px; border-radius: 12px; z-index: 10000; transition: 0.4s; font-weight: 700; text-align: center; width: 90%; max-width: 400px; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        #toast.show { transform: translateX(-50%) translateY(0); }
+    </style>
+</head>
+<body>
+
+    <div id="loader" class="loader-overlay"><div class="spinner"></div><p id="loader-msg" style="margin-top:20px; color:var(--accent-color); font-weight:700;">جاري الاتصال بالسيرفر...</p></div>
+    <div id="toast"></div>
+
+    <canvas id="particle-canvas"></canvas>
+    <div class="glow"></div>
+
+    <!-- Bottom Nav -->
+    <div id="bottom-nav" class="bottom-nav">
+        <div class="nav-item active" onclick="switchMainView('client-dashboard', this)">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>
+            <span style="font-size: 0.75rem;">لوحتي</span>
+        </div>
+        <div class="nav-item" onclick="switchMainView('analytics-view', this)">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z"/></svg>
+            <span style="font-size: 0.75rem;">التحليلات</span>
+        </div>
+        <div class="nav-item" onclick="previewMyCard()">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+            <span style="font-size: 0.75rem;">الكارت</span>
+        </div>
+        <div class="nav-item" style="color: var(--danger);" onclick="logout()">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+            <span style="font-size: 0.75rem;">خروج</span>
+        </div>
+    </div>
+
+    <div class="app-container">
+        
+        <div id="splash" class="view active" style="justify-content: center; text-align: center; height: 80vh;">
+            <h1 style="font-size: 5rem; letter-spacing: -2px; color: var(--accent-color);">Orca-8n</h1>
+            <p style="color: var(--text-muted); letter-spacing: 3px; font-weight: 700;">NFC SMART PROFILE</p>
+        </div>
+
+        <!-- شاشة رسالة الخطأ في حالة الـ Scan لكارت جديد (يستحيل التسجيل منها) -->
+        <div id="msg-screen" class="view">
+            <!-- سيتم ملء هذا الجزء برمجياً لو الكارت جديد أو مش موجود -->
+        </div>
+
+        <!-- شاشة تسجيل الدخول والتفعيل (تفتح فقط عند الدخول على الرابط الأساسي بدون ID) -->
+        <div id="auth" class="view">
+            <div class="glass-panel" style="width: 100%;">
+                <div style="display: flex; margin-bottom: 25px; background: rgba(0,0,0,0.3); border-radius: 12px; padding: 5px;">
+                    <div id="tab-login" style="flex:1; text-align:center; padding:12px; border-radius:8px; font-weight:700; cursor:pointer; background:rgba(255,255,255,0.1); color:#fff;" onclick="switchAuth('login')">تسجيل الدخول</div>
+                    <div id="tab-register" style="flex:1; text-align:center; padding:12px; border-radius:8px; font-weight:700; cursor:pointer; color:var(--text-muted);" onclick="switchAuth('register')">تفعيل الكارت</div>
+                </div>
+
+                <div id="form-login">
+                    <div class="input-group">
+                        <select id="login-type" class="input-glass">
+                            <option value="username">ID الكارت المطبوع</option>
+                            <option value="phone">رقم الهاتف المسجل</option>
+                            <option value="email">البريد الإلكتروني</option>
+                        </select>
+                        <label class="input-label" style="top:-10px; background:var(--bg-base); padding:0 5px;">الدخول بواسطة</label>
+                    </div>
+                    <div class="input-group"><input type="text" id="login-val" class="input-glass" placeholder=" " required><label class="input-label">البيانات</label></div>
+                    <div class="input-group"><input type="password" id="login-pass" class="input-glass" placeholder=" " required><label class="input-label">الرقم السري</label></div>
+                    <button id="btn-do-login" class="btn-premium" onclick="clientLogin()">فتح لوحة التحكم</button>
+                </div>
+
+                <div id="form-register" style="display: none;">
+                    <p style="text-align: center; font-size: 0.95rem; color: var(--text-muted); margin-bottom: 25px; font-weight: 600;">أدخل الـ ID المطبوع على كارتك لتفعيل حسابك.</p>
+                    <div class="input-group"><input type="text" id="reg-id" class="input-glass" placeholder=" " required><label class="input-label">ID الكارت (مطلوب)</label></div>
+                    <div class="input-group"><input type="text" id="reg-name" class="input-glass" placeholder=" " required><label class="input-label">الاسم الكامل</label></div>
+                    <div class="input-group"><input type="tel" id="reg-phone" class="input-glass" placeholder=" " required><label class="input-label">رقم الهاتف</label></div>
+                    <div class="input-group"><input type="email" id="reg-email" class="input-glass" placeholder=" " required><label class="input-label">البريد الإلكتروني</label></div>
+                    <div class="input-group"><select id="reg-gender" class="input-glass"><option value="male">ذكر</option><option value="female">أنثى</option></select><label class="input-label" style="top:-10px;">النوع</label></div>
+                    <div class="input-group"><input type="password" id="reg-pass" class="input-glass" placeholder=" " required><label class="input-label">إنشاء رقم سري</label></div>
+                    <div class="input-group"><input type="password" id="reg-pass-confirm" class="input-glass" placeholder=" " required><label class="input-label">تأكيد الرقم السري</label></div>
+                    <button id="btn-do-register" class="btn-premium" onclick="clientRegister()">تفعيل الكارت الآن</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="client-dashboard" class="view" style="max-width: 600px;">
+            <div class="glass-panel" style="width: 100%; padding: 40px 20px;">
+                
+                <div id="sec-info">
+                    <h2 style="margin-bottom: 30px; color: var(--accent-color); text-align: center; font-size: 1.8rem;">الهوية والمظهر</h2>
+                    
+                    <div style="background: rgba(0,0,0,0.2); padding: 20px; border-radius: 16px; margin-bottom: 30px; border: 1px solid var(--glass-border); text-align: center;">
+                        <p style="margin-bottom: 15px; font-weight: 700;">اختر لون الواجهة المفضل لك:</p>
+                        <input type="color" id="custom-color-picker" value="#00f2fe" style="width: 60px; height: 60px; border: none; border-radius: 50%; cursor: pointer; outline: none; background: transparent;" onchange="changeColor(this.value)">
+                        <div class="color-options" id="color-palette" style="margin-top: 15px;"></div>
+                        
+                        <div style="display: flex; gap: 10px; margin-top: 20px;">
+                            <select id="pref-btn" class="input-glass" style="padding: 10px; font-size: 0.9rem;" onchange="updatePreviewStyle()">
+                                <option value="16px">أزرار مدورة</option>
+                                <option value="50px">أزرار بيضاوية</option>
+                                <option value="6px">أزرار حادة</option>
+                            </select>
+                            <select id="pref-img" class="input-glass" style="padding: 10px; font-size: 0.9rem;" onchange="updatePreviewStyle()">
+                                <option value="50%">صورة دائرية</option>
+                                <option value="20px">صورة بحواف</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="text-align: center; margin-bottom: 30px; position: relative;">
+                        <img id="edit-img-preview" src="https://via.placeholder.com/200" style="width: 160px; height: 160px; border-radius: 50%; object-fit: cover; border: 4px solid var(--accent-color); box-shadow: 0 15px 30px rgba(0,0,0,0.3); transition: 0.3s;">
+                        <button class="btn-premium" style="position: absolute; bottom: -10px; left: 50%; transform: translateX(-50%); width: auto; padding: 10px 20px; font-size: 0.9rem; box-shadow: 0 10px 20px rgba(0,0,0,0.8);" onclick="document.getElementById('profile-upload').click()">تغيير الصورة</button>
+                        <input type="file" id="profile-upload" accept="image/*" style="display: none;" onchange="handleImageUpload(event)">
+                    </div>
+                    
+                    <div class="input-group" style="margin-top: 40px;"><input type="text" id="edit-name" class="input-glass" placeholder=" "><label class="input-label">الاسم المعروض للجمهور</label></div>
+                    <div class="input-group"><input type="text" id="edit-phone" class="input-glass" placeholder=" "><label class="input-label">رقم الهاتف (للـ VCard)</label></div>
+                    <div class="input-group"><textarea id="edit-bio" class="input-glass" placeholder=" " style="height: 100px; resize: none;"></textarea><label class="input-label">اكتب نبذة احترافية عنك</label></div>
+                    <div class="input-group" style="margin-top: 30px;"><input type="password" id="edit-pass" class="input-glass" placeholder=" "><label class="input-label">تغيير الرقم السري (اختياري)</label></div>
+                </div>
+
+                <hr style="border-color: var(--glass-border); margin: 40px 0;">
+
+                <div id="sec-links">
+                    <h2 style="margin-bottom: 30px; color: var(--accent-color); text-align: center; font-size: 1.8rem;">روابط التواصل</h2>
+                    <div class="input-group"><input type="text" id="new-link-title" class="input-glass" placeholder="عنوان الرابط (اختياري)"></div>
+                    <div class="input-group" style="display: flex; gap: 10px;">
+                        <input type="url" id="new-link-url" class="input-glass" placeholder="الرابط (https://...)">
+                        <button class="btn-premium" style="width: auto; padding: 0 25px;" onclick="addLink()">إضافة</button>
+                    </div>
+                    <div id="links-list" style="display: flex; flex-direction: column; gap: 15px;"></div>
+                </div>
+
+                <hr style="border-color: var(--glass-border); margin: 40px 0;">
+
+                <div id="sec-portfolio">
+                    <h2 style="margin-bottom: 10px; color: var(--accent-color); text-align: center; font-size: 1.8rem;">معرض الأعمال</h2>
+                    <p id="port-count-msg" style="text-align: center; color: var(--text-muted); font-size: 0.9rem; margin-bottom: 20px; font-weight: 600;">الحد الأقصى: 10 صور</p>
+                    <button class="btn-glass" style="width: 100%; margin-bottom: 20px; border: 2px dashed var(--accent-color); padding: 20px; font-size: 1.2rem; color: var(--accent-color); background: rgba(0,0,0,0.2);" onclick="document.getElementById('port-upload').click()">+ رفع صورة لمشروع جديد</button>
+                    <input type="file" id="port-upload" accept="image/*" style="display: none;" onchange="addPort(event)">
+                    <div id="port-list" class="port-carousel"></div>
+                </div>
+
+                <div style="margin-top: 50px; padding-top: 25px; border-top: 1px solid var(--glass-border);">
+                    <button id="btn-do-save" class="btn-premium" style="padding: 20px; font-size: 1.3rem; letter-spacing: 1px;" onclick="saveData()">💾 حفظ ونشر التعديلات</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="analytics-view" class="view">
+            <div class="glass-panel" style="width: 100%; text-align: center;">
+                <h2 style="color: var(--accent-color); margin-bottom: 20px;">تحليلات الزوار</h2>
+                <div id="pro-lock-overlay" style="padding: 40px 20px; background: rgba(0,0,0,0.5); border-radius: 16px; border: 1px solid gold; display: none;">
+                    <span style="font-size: 4rem;">🔒</span>
+                    <h3 style="color: gold; margin: 15px 0;">متاحة لباقة PRO فقط</h3>
+                    <p style="color: #ccc; font-size: 0.95rem; line-height: 1.6;">بترقيتك لباقة PRO ستحصل على إحصائيات دقيقة لعدد الزوار، تتبع النقرات على كل رابط، ورفع عدد الصور إلى 20 صورة.</p>
+                </div>
+                <div id="chart-area" style="background: rgba(255,255,255,0.02); padding: 20px; border-radius: 16px; border: 1px solid var(--glass-border);">
+                    <h3 style="color: #fff; margin-bottom: 15px;">التفاعل مع الروابط</h3>
+                    <canvas id="clicksChart" height="250"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <div id="public-profile" class="view">
+            <div class="card-container" id="card-ui">
+                <img src="" id="pub-img" class="avatar-img" style="border-radius: 50%;" alt="Profile">
+                <h1 class="card-name" id="pub-name">---</h1>
+                <p style="color: rgba(255,255,255,0.8); font-size: 1.1rem; margin-bottom: 35px; line-height: 1.8; font-weight: 500;" id="pub-bio">---</p>
+                
+                <div style="display: flex; gap: 10px; margin-bottom: 35px;">
+                    <button class="btn-premium" onclick="saveContact()" style="flex: 3; background: transparent; border: 2px solid var(--accent-color); color: var(--accent-color); box-shadow: none;">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path></svg> حفظ في الهاتف
+                    </button>
+                    <button class="btn-premium" onclick="shareProfile()" style="flex: 1; padding: 10px; background: var(--glass-bg); border: 1px solid var(--glass-border); color: #fff;">
+                        <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92c0-1.61-1.31-2.92-2.92-2.92z"/></svg>
+                    </button>
+                </div>
+
+                <div id="pub-links-container" style="display: flex; flex-direction: column; gap: 15px; margin-bottom: 35px;"></div>
+                <div id="pub-port-container" class="port-carousel"></div>
+
+                <div id="orca-watermark" style="margin-top: 50px; padding-top: 25px; display: block;">
+                    <a href="https://wa.me/201033441292" target="_blank" style="color: rgba(255,255,255,0.4); text-decoration: none; font-size: 0.9rem; font-weight: 800; letter-spacing: 2px;">⚡ POWERED BY ORCA-8N</a>
+                </div>
+            </div>
+            <button id="preview-back-btn" class="btn-premium" style="display:none; position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); width: 90%; max-width: 400px; z-index: 1000; box-shadow: 0 10px 40px rgba(0,0,0,0.8);" onclick="switchMainView('client-dashboard', document.querySelector('.nav-item'))">العودة للوحة التحكم</button>
+        </div>
+
+    </div>
+
+    <!-- نافذة Lightbox للصور -->
+    <div id="lightbox" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.95); z-index: 10000; justify-content: center; align-items: center;" onclick="this.style.display='none'">
+        <img id="lb-img" src="" style="max-width: 95%; max-height: 85vh; border-radius: 16px; box-shadow: 0 10px 40px rgba(0,0,0,0.8);">
+        <p style="position: absolute; bottom: 20px; color: #fff; font-size: 0.9rem; background: rgba(0,0,0,0.5); padding: 5px 15px; border-radius: 20px;">انقر للإغلاق</p>
+    </div>
+
+    <script>
+        const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyLjzQ4buK4opEe9ACaOKlDDeTLM5tiaB0FqafbTpidNP_d3FLW2x9TYp4lifV18kvO/exec';
+        
+        let currentUser = null; 
+        let viewedProfile = null; 
+        let base64ProfileImg = null; 
+        let newPort = []; 
+        let chartInst = null;
+        
+        const siteColors = ['#00f2fe', '#ff007f', '#00e676', '#ffd700', '#ffffff', '#ff5e62', '#8A2387', '#00C9FF', '#f12711', '#b06ab3', '#e0eafc', '#43e97b', '#b79891', '#da22ff', '#13547a', '#ed213a'];
+
+        function showToast(msg, type='success') {
+            const t = document.getElementById('toast'); 
+            t.innerText = msg; t.style.borderBottomColor = type==='success'?'var(--success)':'var(--danger)';
+            t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 3000);
+        }
+
+        async function fetchAPI(action, payload) {
+            document.getElementById('loader').style.display = 'flex';
+            document.getElementById('loader-msg').innerText = "جاري الاتصال بالسيرفر...";
+            try { 
+                const res = await fetch(APPS_SCRIPT_URL, { 
+                    method: 'POST',
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                    body: JSON.stringify({ action: action, ...payload })
+                }); 
+                document.getElementById('loader').style.display = 'none'; 
+                return await res.json(); 
+            } 
+            catch (e) { 
+                document.getElementById('loader').style.display = 'none'; 
+                showToast('خطأ في الاتصال بالإنترنت', 'error'); 
+                return { status: 'error' }; 
+            }
+        }
+
+        window.onload = async () => {
+            initColors();
+            const id = new URLSearchParams(window.location.search).get('id');
+            if (id) {
+                // الكود ده بيمنع ظهور شاشة التسجيل تماماً لو في ID في الرابط (Scan)
+                const res = await fetchAPI('getPublicProfile', { targetId: id.trim() });
+                document.getElementById('splash').classList.remove('active'); 
+
+                if (res.status === 'success') { 
+                    viewedProfile = res.data; 
+                    renderCard(viewedProfile); 
+                    document.getElementById('public-profile').classList.add('active'); 
+                } 
+                else if (res.status === 'not_activated') { 
+                    // لو الكارت متفعلش لسه، نعرض رسالة "لا توجد معلومات بعد" ومفيش أي زراير تسجيل
+                    document.getElementById('msg-screen').innerHTML = `
+                        <div class="glass-panel" style="width: 100%; text-align: center; padding: 50px 20px;">
+                            <span style="font-size: 4rem; display: block; margin-bottom: 20px; filter: grayscale(1);">📦</span>
+                            <h2 style="color: var(--text-main); margin-bottom: 15px;">لا توجد معلومات بعد</h2>
+                            <p style="color: var(--text-muted); line-height: 1.6;">هذا الكارت لم يتم إضافة أي تفاصيل إليه حتى الآن.</p>
+                        </div>`;
+                    document.getElementById('msg-screen').classList.add('active'); 
+                } 
+                else { 
+                    document.getElementById('msg-screen').innerHTML = `
+                        <div class="glass-panel" style="width: 100%; text-align: center; padding: 50px 20px;">
+                            <h2 style="color: var(--danger); margin-bottom: 15px;">كارت غير صالح</h2>
+                        </div>`;
+                    document.getElementById('msg-screen').classList.add('active'); 
+                }
+            } else { 
+                // العميل دخل على الرابط الأساسي بدون ID (عشان يسجل دخوله أو يفعل كرته)
+                setTimeout(() => { 
+                    document.getElementById('splash').classList.remove('active'); 
+                    document.getElementById('auth').classList.add('active'); 
+                }, 1500); 
+            }
+        };
+
+        function switchAuth(tab) {
+            document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active')); document.getElementById('tab-'+tab).classList.add('active');
+            document.getElementById('form-login').style.display = tab==='login'?'block':'none'; document.getElementById('form-register').style.display = tab==='register'?'block':'none';
+        }
+
+        async function clientRegister() {
+            const btn = document.getElementById('btn-do-register'); btn.disabled = true;
+            const p1 = document.getElementById('reg-pass').value.trim(); const p2 = document.getElementById('reg-pass-confirm').value.trim();
+            if(p1!==p2) { showToast('كلمات المرور غير متطابقة', 'error'); btn.disabled = false; return; }
+            
+            const pay = { userId: document.getElementById('reg-id').value.trim(), fullName: document.getElementById('reg-name').value.trim(), phone: document.getElementById('reg-phone').value.trim(), email: document.getElementById('reg-email').value.trim(), gender: document.getElementById('reg-gender').value, password: p1 };
+            if(!pay.userId||!pay.password) { showToast('أكمل البيانات الأساسية', 'error'); btn.disabled = false; return; }
+            
+            const res = await fetchAPI('clientRegister', pay);
+            btn.disabled = false;
+            if(res.status==='success') { showToast('تم التفعيل بنجاح! سجل دخولك الآن'); switchAuth('login'); document.getElementById('login-val').value = pay.userId; document.getElementById('login-pass').value = ''; } 
+            else { showToast(res.message, 'error'); }
+        }
+
+        async function clientLogin() {
+            const btn = document.getElementById('btn-do-login'); btn.disabled = true;
+            const v = document.getElementById('login-val').value.trim(); const p = document.getElementById('login-pass').value.trim();
+            if(!v||!p) { showToast('أدخل البيانات', 'error'); btn.disabled = false; return; }
+            
+            const res = await fetchAPI('clientLogin', { loginValue: v, password: p });
+            btn.disabled = false;
+            if(res.status==='success') { 
+                currentUser = res.data; showToast('أهلاً بك!'); 
+                document.getElementById('auth').classList.remove('active');
+                document.getElementById('client-dashboard').classList.add('active');
+                document.getElementById('bottom-nav').classList.add('show');
+                initDash(); 
+            } else { showToast(res.message, 'error'); }
+        }
+
+        function switchMainView(vId, btn) {
+            document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.getElementById(vId).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active');
+            document.getElementById('btn-back-dash').style.display = 'none';
+            if(vId === 'analytics-view') renderAnal();
+        }
+
+        function previewMyCard() {
+            document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+            viewedProfile = currentUser; 
+            renderCard(viewedProfile); document.getElementById('public-profile').classList.add('active'); document.getElementById('btn-back-dash').style.display = 'block';
+        }
+
+        function logout() { 
+            currentUser = null; viewedProfile = null; document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.getElementById('auth').classList.add('active'); 
+            document.getElementById('bottom-nav').classList.remove('show'); document.getElementById('btn-back-dash').style.display='none'; 
+            document.documentElement.style.background = 'var(--bg-color)';
+        }
+
+        function initColors() {
+            const pal = document.getElementById('color-palette'); pal.innerHTML = '';
+            siteColors.forEach(c => { pal.innerHTML += `<div class="color-dot" style="background:${c};" onclick="changeColor('${c}', this)"></div>`; });
+        }
+
+        function initDash() {
+            document.getElementById('edit-name').value = currentUser.name || ''; document.getElementById('edit-phone').value = currentUser.phone || ''; document.getElementById('edit-bio').value = currentUser.bio || '';
+            document.getElementById('edit-pass').value = ''; 
+            if(currentUser.profileImage) document.getElementById('edit-img-preview').src = currentUser.profileImage;
+            
+            const pr = currentUser.preferences || {};
+            if(pr.color) { document.documentElement.style.setProperty('--accent-color', pr.color); document.getElementById('custom-color-picker').value = pr.color; }
+            if(pr.btn) document.getElementById('pref-btn').value = pr.btn;
+            if(pr.img) document.getElementById('pref-img').value = pr.img;
+            
+            updatePreviewStyle(); renderLinks(); renderPort();
+            
+            document.getElementById('port-count-msg').innerText = currentUser.isPremium ? "الحد الأقصى للـ PRO: 20 صورة" : "الحد الأقصى: 10 صور (رقي باقتك لـ PRO لزيادة الحد)";
+            if(!currentUser.isPremium) { document.getElementById('pro-lock-overlay').style.display='flex'; document.getElementById('chart-area').style.display='none'; } 
+            else { document.getElementById('pro-lock-overlay').style.display='none'; document.getElementById('chart-area').style.display='block'; }
+        }
+
+        function changeColor(c, el) { 
+            document.documentElement.style.setProperty('--accent-color', c); 
+            document.querySelectorAll('.color-dot').forEach(d=>d.classList.remove('active')); 
+            if(el) el.classList.add('active'); 
+            if(!currentUser.preferences) currentUser.preferences={}; currentUser.preferences.color = c; 
+        }
+        
+        function updatePreviewStyle() { 
+            const btnVal = document.getElementById('pref-btn').value;
+            const imgVal = document.getElementById('pref-img').value;
+            document.documentElement.style.setProperty('--btn-radius', btnVal);
+            document.getElementById('edit-img-preview').style.borderRadius = imgVal; 
+            
+            document.querySelectorAll('.btn-premium, .btn-outline').forEach(el => el.style.borderRadius = btnVal);
+            document.querySelectorAll('.port-item').forEach(el => el.style.borderRadius = btnVal);
+            
+            if(!currentUser.preferences) currentUser.preferences={};
+            currentUser.preferences.btn = btnVal;
+            currentUser.preferences.img = imgVal;
+        }
+
+        function handleImageUpload(e) {
+            const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ev => { const img = new Image(); img.onload = () => {
+                const cvs = document.createElement('canvas'); 
+                let scale = 1; if(img.width > 500 || img.height > 500) { scale = 500 / Math.max(img.width, img.height); }
+                cvs.width = img.width * scale; cvs.height = img.height * scale;
+                const ctx = cvs.getContext('2d'); ctx.drawImage(img, 0, 0, cvs.width, cvs.height); 
+                base64ProfileImg = cvs.toDataURL('image/jpeg', 0.8); 
+                document.getElementById('edit-img-preview').src = base64ProfileImg;
+            }; img.src = ev.target.result; }; r.readAsDataURL(f);
+        }
+
+        function detectPlatform(url) {
+            let u = url.toLowerCase();
+            if(u.includes('wa.me')||u.includes('whatsapp')) return {name:'واتساب', color:'#25D366', icon:'<path d="M12.031 0C5.405 0 .025 5.37.025 11.986c0 2.115.553 4.18 1.603 6.002L.002 24l6.166-1.614c1.761.948 3.737 1.448 5.856 1.448 6.627 0 12.007-5.372 12.007-11.987C24.032 5.37 18.658 0 12.031 0zm..."></path>'}; 
+            if(u.includes('facebook')||u.includes('fb.me')) return {name:'فيسبوك', color:'#1877F2', icon:'<path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.469h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.469h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>'}; 
+            if(u.includes('instagram')) return {name:'انستجرام', color:'#E4405F', icon:'<path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/>'}; 
+            if(u.includes('youtube')||u.includes('youtu.be')) return {name:'يوتيوب', color:'#FF0000', icon:'<path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>'}; 
+            if(u.includes('tiktok')) return {name:'تيك توك', color:'#00f2fe', icon:'<path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93v7.2c0 1.95-.5 3.95-1.74 5.48-1.2 1.5-3.13 2.5-5.11 2.57-2.03.07-4.14-.3-5.69-1.6-1.61-1.34-2.58-3.37-2.61-5.49-.03-2.1.86-4.22 2.45-5.6 1.53-1.32 3.62-1.9 5.67-1.57.19.03.37.07.56.12v4.13c-1.39-.21-2.92.1-3.84 1.15-.9.99-1.1 2.44-.52 3.65.55 1.16 1.88 1.83 3.16 1.7 1.25-.13 2.29-1.07 2.47-2.31.06-.41.07-.84.07-1.27V.02z"/>'}; 
+            return {name:'موقع ويب', color:'#a1a1aa', icon:'<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'}; 
+        }
+        
+        function addLink() { const u = document.getElementById('new-link-url').value; const t = document.getElementById('new-link-title').value; if(!u) return; const p = detectPlatform(u); currentUser.links = currentUser.links || []; currentUser.links.push({url: u, title: t, platform: p.name, color: p.color, icon: p.icon, clicks: 0}); document.getElementById('new-link-url').value=''; document.getElementById('new-link-title').value=''; renderLinks(); showToast('تم الإضافة بنجاح'); }
+        function removeLink(i) { currentUser.links.splice(i,1); renderLinks(); }
+        function renderLinks() { 
+            const c = document.getElementById('links-list'); c.innerHTML=''; 
+            if(currentUser.links) currentUser.links.forEach((l,i) => { 
+                const displayTitle = l.title ? l.title : l.platform;
+                c.innerHTML += `<div style="display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.4); padding:12px; border-radius:var(--btn-radius); border:1px solid var(--glass-border); transition:0.3s;"><div style="display:flex; gap:10px; overflow:hidden;"><svg width="24" height="24" fill="${l.color}">${l.icon}</svg><div><span style="display:block; font-weight:700;">${displayTitle}</span><span style="font-size:0.7rem; color:var(--text-muted); white-space:nowrap;">${l.url.substring(0,30)}...</span></div></div><button style="background:var(--danger); color:#fff; border:none; padding:5px 10px; border-radius:8px; font-weight:bold; cursor:pointer;" onclick="removeLink(${i})">حذف</button></div>`; 
+            }); 
+        }
+
+        function addPort(e) {
+            const maxImages = currentUser.isPremium ? 20 : 10;
+            const currentTotal = currentUser.portfolio ? currentUser.portfolio.length : 0;
+            if(currentTotal >= maxImages) { return showToast(`الحد الأقصى المسموح ${maxImages} صور`, 'error'); }
+            
+            const f = e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ev => { const img = new Image(); img.onload = () => {
+                const cvs = document.createElement('canvas'); 
+                let scale = 1; if(img.width > 600 || img.height > 600) scale = 600 / Math.max(img.width, img.height);
+                cvs.width = img.width * scale; cvs.height = img.height * scale;
+                const ctx = cvs.getContext('2d'); ctx.drawImage(img, 0, 0, cvs.width, cvs.height); 
+                const b64 = cvs.toDataURL('image/jpeg', 0.6); 
+                
+                newPort.push({base64: b64, type:'image'}); 
+                currentUser.portfolio = currentUser.portfolio || []; currentUser.portfolio.push({type:'image_temp', url: b64}); renderPort();
+            }; img.src = ev.target.result; }; r.readAsDataURL(f);
+            e.target.value = '';
+        }
+        function removePort(i) { 
+            if(currentUser.portfolio[i].type==='image_temp') { newPort = newPort.filter(u=>u.base64!==currentUser.portfolio[i].url); }
+            currentUser.portfolio.splice(i,1); renderPort(); 
+        }
+        function renderPort() { 
+            const c = document.getElementById('port-list'); c.innerHTML=''; 
+            if(currentUser.portfolio) currentUser.portfolio.forEach((p,i) => { 
+                c.innerHTML += `<div class="port-item" style="position:relative; width: 100%; height: 180px; border-radius:var(--btn-radius);"><img src="${p.url}" style="width:100%; height:100%; object-fit:cover; border-radius:var(--btn-radius);"><button style="position:absolute; top:5px; right:5px; background:var(--danger); color:#fff; border:none; width:30px; height:30px; border-radius:50%; font-weight:bold; cursor:pointer;" onclick="removePort(${i})">X</button></div>`; 
+            }); 
+        }
+
+        async function saveData() {
+            const btn = document.getElementById('btn-do-save'); btn.disabled = true;
+            document.getElementById('loader-msg').innerText = "جاري الحفظ والمزامنة...";
+            try {
+                let prefs = currentUser.preferences || {};
+                prefs.color = document.getElementById('custom-color-picker').value || prefs.color;
+                prefs.btn = document.getElementById('pref-btn').value;
+                prefs.img = document.getElementById('pref-img').value;
+
+                const newPass = document.getElementById('edit-pass').value.trim();
+
+                const payload = { 
+                    userId: currentUser.id, oldPassword: currentUser.password, newPassword: newPass !== '' ? newPass : '',
+                    fullName: document.getElementById('edit-name').value.trim(), phone: document.getElementById('edit-phone').value.trim(), bio: document.getElementById('edit-bio').value.trim(), 
+                    profileImageBase64: base64ProfileImg, links: currentUser.links || [], portfolio: (currentUser.portfolio || []).filter(p=>p.type !== 'image_temp'), newPortfolioImagesBase64: newPort, preferences: prefs 
+                };
+                
+                const res = await fetchAPI('updateProfile', payload);
+                btn.disabled = false;
+                if(res.status === 'success') {
+                    showToast('تم حفظ التعديلات بنجاح!'); base64ProfileImg = null; newPort = [];
+                    currentUser.profileImage = res.data.profileImage; currentUser.portfolio = res.data.portfolio; 
+                    if(res.data.password) currentUser.password = res.data.password; 
+                    renderPort();
+                } else { showToast(res.message, 'error'); }
+            } catch (err) { btn.disabled = false; showToast('حدث خطأ أثناء الحفظ، يرجى المحاولة لاحقاً', 'error'); }
+        }
+
+        function renderCard(u) {
+            document.getElementById('pub-name').innerText = u.name || u.id; document.getElementById('pub-bio').innerText = u.bio || ''; document.getElementById('pub-img').src = u.profileImage || 'https://via.placeholder.com/150';
+            
+            const pr = u.preferences || {};
+            document.documentElement.style.setProperty('--accent-color', pr.color || '#00f2fe'); document.documentElement.style.setProperty('--btn-radius', pr.btn || '16px'); document.getElementById('pub-img').style.borderRadius = pr.img || '50%';
+            
+            if(u.isPremium) document.getElementById('orca-watermark').style.display = 'none'; else document.getElementById('orca-watermark').style.display = 'block';
+
+            const lc = document.getElementById('pub-links-container'); lc.innerHTML = '';
+            if(u.links) u.links.forEach((l,i) => { 
+                const displayTitle = l.title ? l.title : l.platform;
+                lc.innerHTML += `<a href="${l.url}" target="_blank" onclick="trackClick('${u.id}', ${i})" class="social-btn" style="border-left: 4px solid ${l.color||'#fff'};"><svg width="24" height="24" fill="${l.color}">${l.icon}</svg><span>${displayTitle}</span></a>`; 
+            });
+            
+            const pc = document.getElementById('pub-port-container'); pc.innerHTML = '';
+            if(u.portfolio) u.portfolio.forEach(p => { pc.innerHTML += `<img src="${p.url}" class="port-item" onclick="openLB('${p.url}')">`; });
+        }
+
+        function trackClick(id, i) { fetch(APPS_SCRIPT_URL, {method:'POST', body:JSON.stringify({action:'trackLinkClick', targetId:id, linkIndex:i})}); }
+        
+        function saveContact() { 
+            if(!viewedProfile) return;
+            const v = `BEGIN:VCARD\nVERSION:3.0\nFN:${viewedProfile.name || viewedProfile.id}\nTEL;TYPE=CELL:+2${viewedProfile.phone || ''}\nEND:VCARD`; 
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([v],{type:'text/vcard'})); a.download='Contact.vcf'; a.click(); 
+        }
+
+        function shareProfile() {
+            if(!viewedProfile) return;
+            const url = window.location.href.split('?')[0] + "?id=" + viewedProfile.id;
+            if (navigator.share) { navigator.share({ title: viewedProfile.name || 'Orca-8n Profile', url: url }).catch(console.error); } 
+            else { navigator.clipboard.writeText(url); showToast('تم نسخ الرابط للمشاركة!'); }
+        }
+
+        function openLB(u) { document.getElementById('lb-img').src = u; document.getElementById('lightbox').style.display='flex'; }
+
+        function renderAnal() {
+            if(!currentUser.isPremium) return; const lbls = (currentUser.links||[]).map(l=>l.title||l.platform); const dt = (currentUser.links||[]).map(l=>l.clicks||0);
+            if(chartInst) chartInst.destroy(); Chart.defaults.color = "#fff";
+            chartInst = new Chart(document.getElementById('clicksChart').getContext('2d'), { type: 'bar', data: { labels: lbls, datasets: [{ label: 'النقرات', data: dt, backgroundColor: getComputedStyle(document.documentElement).getPropertyValue('--accent-color'), borderRadius: 8 }] }, options: { responsive: true, scales: { y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.1)' } }, x: { grid: { display: false } } } } });
+        }
+
+        const cvs = document.getElementById('particle-canvas'); const ctx = cvs.getContext('2d'); let prts=[]; function rs(){cvs.width=window.innerWidth; cvs.height=window.innerHeight;} window.addEventListener('resize',rs); rs();
+        class Star{ constructor(){this.x=Math.random()*cvs.width; this.y=Math.random()*cvs.height; this.s=Math.random()*1.5; this.a=Math.random(); this.b=Math.random()*0.02; this.vy=-(Math.random()*0.5+0.1);} draw(){ctx.fillStyle=`rgba(255, 255, 255, ${Math.abs(this.a)})`; ctx.beginPath(); ctx.arc(this.x,this.y,this.s,0,Math.PI*2); ctx.fill();} update(){this.a+=this.b; if(this.a>=1||this.a<=0)this.b*=-1; this.y+=this.vy; if(this.y<0)this.y=cvs.height; this.draw();} }
+        for(let i=0;i<(cvs.width*cvs.height)/9000;i++) prts.push(new Star()); function anim(){ctx.clearRect(0,0,cvs.width,cvs.height); prts.forEach(p=>p.update()); requestAnimationFrame(anim);} anim();
+    </script>
+</body>
+</html>
